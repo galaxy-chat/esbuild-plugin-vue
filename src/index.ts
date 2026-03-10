@@ -7,6 +7,7 @@ import { resolveScript } from './script'
 import { resolveTemplate } from './template'
 import { resolveStyle } from './style'
 import { SFCTemplateCompileOptions, SFCScriptCompileOptions, SFCAsyncStyleCompileOptions } from '@vue/compiler-sfc'
+import { getDesCache } from './cache'
 
 export interface Options {
     // template
@@ -49,11 +50,13 @@ function plugin({ templateOptions, scriptOptions, styleOptions }: Options = {}):
                 }
             )
 
+
+
             build.onResolve(
                 {
                     filter: /\.vue\?type=script/
                 },
-                args => {
+                (args) => {
                     return {
                         path: args.path,
                         namespace: 'vue-script'
@@ -66,15 +69,18 @@ function plugin({ templateOptions, scriptOptions, styleOptions }: Options = {}):
                     filter: /.*/,
                     namespace: 'vue-script'
                 },
-                args => {
+               async (args) => {
                     const [filename, dirname] = resolvePath(args.path)
-                    const { code, error, isTs } = resolveScript(
+
+                    const { code, error, isTs } = await resolveScript(
                         filename,
                         scriptOptions,
                         templateOptions,
                         isProd,
-                        !!sourcemap
+                        !!sourcemap,
+                        args,
                     )
+
                     return {
                         contents: code,
                         errors: error,
@@ -142,10 +148,10 @@ function plugin({ templateOptions, scriptOptions, styleOptions }: Options = {}):
                         isProd
                     )
                     return {
-                        contents: styleCode,
+                        contents: `document.addEventListener('parseCompleted', () => {const style = document.createElement('style');style.textContent = ${JSON.stringify(styleCode)};document.querySelector('#content > div').append(style);})`,
                         errors,
                         resolveDir: dirname,
-                        loader: moduleWithNameImport ? 'json' : 'css'
+                        loader: 'js'
                     }
                 }
             )

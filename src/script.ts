@@ -4,6 +4,7 @@ import { PartialMessage } from 'esbuild'
 import { Options } from './index'
 import { getTemplateOptions } from './template'
 import convert from 'convert-source-map'
+import ts from 'typescript'
 
 export function resolveScript(
     filename: string,
@@ -13,6 +14,7 @@ export function resolveScript(
     sourcemap: boolean
 ) {
     const descriptor = getDesCache(filename)
+
     const error: PartialMessage[] = []
     const { script, scriptSetup } = descriptor
     const isTs = (script && script.lang === 'ts') || (scriptSetup && scriptSetup.lang === 'ts')
@@ -28,13 +30,15 @@ export function resolveScript(
     try {
         const res = compileScript(descriptor, {
             id: scopeId,
-            isProd,
+            filename: filename,
             sourceMap: sourcemap,
             inlineTemplate: true,
-            babelParserPlugins: scriptOptions.babelParserPlugins,
             refTransform: true,
             refSugar: scriptOptions.refSugar,
-            templateOptions: descriptor.template ? getTemplateOptions(descriptor, templateOptions, isProd) : {}
+            templateOptions: descriptor.template ? getTemplateOptions(descriptor, templateOptions, isProd) : {},
+            isProd,
+            fs: ts.sys,
+            babelParserPlugins: scriptOptions.babelParserPlugins,
         })
         code = res.content
         if (res.map) {

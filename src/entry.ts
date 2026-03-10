@@ -1,10 +1,12 @@
 import { parse } from '@vue/compiler-sfc'
 import { setDesCache } from './cache'
-import { convertErrors } from './util'
+import { convertErrors, rewriteTypeImports } from './util'
 import { setId } from './cache'
 
 export function loadEntry(source: string, filename: string, sourcemap: boolean) {
-    const { descriptor, errors } = parse(source, {
+    const rewritten = rewriteTypeImports(source, filename)
+
+    const { descriptor, errors } = parse(rewritten, {
         sourceMap: sourcemap,
         filename
     })
@@ -13,6 +15,7 @@ export function loadEntry(source: string, filename: string, sourcemap: boolean) 
     const scopeId = setId(filename)
 
     const scriptPath = JSON.stringify(`${filename}?type=script`)
+
     const scriptImportCode = `import script from ${scriptPath}` + `\nexport * from ${scriptPath}`
 
     let templateImportCode = ''
@@ -23,7 +26,6 @@ export function loadEntry(source: string, filename: string, sourcemap: boolean) 
         templateImportCode += `import { render } from ${templatePath}`
         templateBindCode += `\nscript.render = render`
     }
-
     let styleImportCode = ''
     let hasModuleInject = false
     descriptor.styles.forEach((styleBlock, i) => {
